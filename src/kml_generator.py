@@ -26,6 +26,14 @@ def generate_kml(sites, broadcast_towers, mines, inactive_mines, hazardous_miner
     mines_folder = kml.newfolder(name="Mines") # Combined for simplicity, or split if needed
     haz_folder = kml.newfolder(name="Hazardous Minerals")
 
+    # Create Sub-folders for Circles (for toggling)
+    # We will create one global "Radius Circles" folder per main category if possible, 
+    # or per sub-category if that's cleaner. 
+    # Let's do per-main-category to keep it simple for the user.
+    
+    toxic_circles_folder = toxic_folder.newfolder(name="Radius Circles")
+    mines_circles_folder = mines_folder.newfolder(name="Radius Circles")
+
     # Add Toxic Sites
     for site in sites:
         # Determine folder and style based on source
@@ -69,8 +77,8 @@ def generate_kml(sites, broadcast_towers, mines, inactive_mines, hazardous_miner
         
         pnt.style.iconstyle.color = color
         
-        # Add Ring for Toxic Sites
-        circle = target_folder.newpolygon(name=f"1 Mile Radius - {name}")
+        # Add Ring for Toxic Sites -> To Circles Folder
+        circle = toxic_circles_folder.newpolygon(name=f"1 Mile Radius - {name}")
         circle.outerboundaryis = create_circle(site['lat'], site['lon'], 1609.34) # 1 mile in meters
         circle.style.polystyle.color = simplekml.Color.changealphaint(100, color)
         circle.style.linestyle.color = color
@@ -90,10 +98,28 @@ def generate_kml(sites, broadcast_towers, mines, inactive_mines, hazardous_miner
         pnt.style.iconstyle.icon.href = 'http://maps.google.com/mapfiles/kml/shapes/flag.png'
         pnt.style.iconstyle.color = simplekml.Color.cyan # Tinted Cyan
 
-    # Add Active Mines
+    # Add Active Mines and Wells
+    wells_folder = kml.newfolder(name="Resource Protection Wells")
+    wells_circles_folder = wells_folder.newfolder(name="Radius Circles")
+    
     for mine in mines:
-        name = mine.get('name') or "Unknown Mine"
-        pnt = mines_folder.newpoint(name=name)
+        name = mine.get('name') or "Unknown Item"
+        
+        # Check if it's a Well
+        if mine.get('type') == 'Well':
+            target_folder = wells_folder
+            target_circles = wells_circles_folder
+            icon_href = 'http://maps.google.com/mapfiles/kml/shapes/target.png'
+            icon_color = simplekml.Color.lightblue
+            scale = 0.8
+        else:
+            target_folder = mines_folder
+            target_circles = mines_circles_folder
+            icon_href = 'http://maps.google.com/mapfiles/kml/shapes/open-diamond.png'
+            icon_color = simplekml.Color.orange
+            scale = 0.8
+            
+        pnt = target_folder.newpoint(name=name)
         pnt.coords = [(mine['lon'], mine['lat'])]
         
         desc = f"Source: {mine.get('source', 'Unknown')}<br/>Details: {mine.get('details', '')}"
@@ -101,15 +127,15 @@ def generate_kml(sites, broadcast_towers, mines, inactive_mines, hazardous_miner
             desc += f"<br/><a href='{mine['url']}'>Source Data</a>"
         pnt.description = desc
         
-        pnt.style.iconstyle.icon.href = 'http://maps.google.com/mapfiles/kml/shapes/open-diamond.png'
-        pnt.style.iconstyle.scale = 0.8
-        pnt.style.iconstyle.color = simplekml.Color.orange
+        pnt.style.iconstyle.icon.href = icon_href
+        pnt.style.iconstyle.scale = scale
+        pnt.style.iconstyle.color = icon_color
         
-        # Add Ring for Mines (Orange)
-        circle = mines_folder.newpolygon(name=f"1 Mile Radius - {name}")
+        # Add Ring (Orange for Mines, Blue for Wells) -> To Circles Folder
+        circle = target_circles.newpolygon(name=f"1 Mile Radius - {name}")
         circle.outerboundaryis = create_circle(mine['lat'], mine['lon'], 1609.34)
-        circle.style.polystyle.color = simplekml.Color.changealphaint(100, simplekml.Color.orange)
-        circle.style.linestyle.color = simplekml.Color.orange
+        circle.style.polystyle.color = simplekml.Color.changealphaint(100, icon_color)
+        circle.style.linestyle.color = icon_color
         circle.style.linestyle.width = 2
 
     # Add Inactive Mines
